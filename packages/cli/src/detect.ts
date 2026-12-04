@@ -1057,6 +1057,7 @@ markdown fences.`;
  */
 export function buildAgentPrompt(
   args: Pick<RunAgentArgs, "agent" | "recon" | "candidates" | "diff" | "excludePatterns">,
+  sourceOnly = false,
 ): string {
   const reconBlock = args.recon ? `${args.recon}\n\n---\n\n` : "";
 
@@ -1159,7 +1160,7 @@ mitigated, omit it — an empty result is the correct answer for clean
 code. Do NOT invent findings to satisfy expectations; false positives
 erode trust.
 
-Write the title, summary, details, PoC, and impact in plain, direct
+Write the title, summary, details, ${sourceOnly ? "" : "PoC, "}and impact in plain, direct
 language. Do not use em-dashes (—); use commas, parentheses, or separate
 sentences instead.`;
 

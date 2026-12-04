@@ -160,7 +160,7 @@ export function registerFixCommand(program: Command): void {
     )
     .option(
       "--provider <name>",
-      "LLM provider for this run: anthropic | openai | ollama | bedrock | vertex | openrouter (overrides saved default)",
+      "LLM provider for this run: anthropic | openai | codex | ollama | bedrock | vertex | openrouter (overrides saved default)",
     )
     .option(
       "--api-key <key>",

@@ -407,7 +407,19 @@ class ProviderConfigRejected extends ScanDiagnostic {
   }
 }
 
+/** A workspace or CLI failure that would recur on every remaining Codex batch. */
+export class CodexWorkspaceError extends Error implements ScanDiagnostic {
+  readonly fatal = true;
+  format() {
+    return this.message;
+  }
+  static from(err: unknown) {
+    return err instanceof CodexWorkspaceError ? err : null;
+  }
+}
+
 const DIAGNOSTICS: DiagnosticConstructor[] = [
+  CodexWorkspaceError,
   AuthFailure,
   QuotaExhausted,
   ProviderConfigRejected,

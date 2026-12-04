@@ -416,7 +416,7 @@ export function registerDedupCommand(program: Command): void {
     )
     .option(
       "--provider <name>",
-      "LLM provider for this run: anthropic | openai | ollama | bedrock | vertex (overrides saved default)",
+      "LLM provider for this run: anthropic | openai | codex | ollama | bedrock | vertex (overrides saved default)",
     )
     .option("--api-key <key>", "One-shot API key (not persisted). Valid for: anthropic, openai.")
     .option(
