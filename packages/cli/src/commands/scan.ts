@@ -2492,7 +2492,7 @@ export function registerScanCommand(program: Command): void {
     .option("--no-max-batches", "disable the whole-scan agent-batch cap (run every batch)")
     .option(
       "--effort <level>",
-      "Reasoning effort for tool-using calls (recon, agent runs, validate). One of: low, medium, high, max. Default: SDK default (no override). Anthropic maps it to the Claude SDK effort; OpenAI maps it to reasoning_effort, which ONLY reasoning models accept (a non-reasoning model rejects it with an HTTP 400). No effect on Bedrock, Vertex, or Ollama.",
+      "Reasoning effort for tool-using calls (recon, agent runs, validate). One of: low, medium, high, max. Codex uses the effort saved by init when omitted; max selects Extra High. Other providers default to the SDK setting. Anthropic maps it to the Claude SDK effort; OpenAI maps it to reasoning_effort, which ONLY reasoning models accept (a non-reasoning model rejects it with an HTTP 400). No effect on Bedrock, Vertex, or Ollama.",
     )
     .option(
       "--thinking <mode>",

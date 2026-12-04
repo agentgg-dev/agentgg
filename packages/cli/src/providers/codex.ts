@@ -1,3 +1,8 @@
+import { execFile } from "node:child_process";
+import { tmpdir } from "node:os";
+import { promisify } from "node:util";
+import { ReasoningEffort } from "@agentgg/core";
+import { select } from "@inquirer/prompts";
 import { z } from "zod";
 import { buildDedupePrompt, LlmDedup } from "../deduper.js";
 import {
@@ -25,7 +30,7 @@ import {
   buildValidatePrompt,
   LlmValidation,
 } from "../validator.js";
-import { codexObject } from "./codex-session.js";
+import { codexBinary, codexObject } from "./codex-session.js";
 import type { ProviderModule } from "./types.js";
 
 const StaticDetection = z.object({ findings: z.array(LlmFinding.omit({ poc: true })) });
@@ -36,16 +41,52 @@ export const codexModule: ProviderModule = {
   description: "Run static scans with the signed-in Codex CLI",
   defaultModel: "default",
   acceptedFlags: [],
-  async collectCredentials({ inputs }) {
+  async listModels({ env }) {
+    try {
+      const { stdout } = await promisify(execFile)(codexBinary(env), ["debug", "models"], {
+        cwd: tmpdir(),
+        env,
+        timeout: 5000,
+        maxBuffer: 8 * 1024 * 1024,
+      });
+      const catalog = JSON.parse(stdout);
+      const rows = z
+        .array(z.object({ slug: z.string(), visibility: z.string().optional() }))
+        .parse(Array.isArray(catalog) ? catalog : catalog.models);
+      return rows
+        .filter((row) => row.visibility === undefined || row.visibility === "list")
+        .map((row) => row.slug);
+    } catch {
+      // An older or offline CLI can still use its default or an explicitly entered model.
+      return [];
+    }
+  },
+  async collectCredentials({ inputs, existing, interactive }) {
     if (inputs.apiKey || inputs.oauthToken)
       throw new Error(
         "The codex provider uses your Codex workspace sign-in. Omit credential flags.",
       );
-    return { provider: "codex", codex: { model: inputs.model }, schemaVersion: 1 };
+    const model = inputs.model ?? existing?.codex?.model;
+    let effort = inputs.effort ?? existing?.codex?.effort;
+    if (interactive && inputs.effort === undefined) {
+      const choice = await select<ReasoningEffort | "default">({
+        message: "Default Codex reasoning effort:",
+        default: effort ?? "default",
+        choices: [
+          { name: "Codex default", value: "default" },
+          ...ReasoningEffort.options.map((value) => ({
+            name: value === "max" ? "max (Extra High)" : value,
+            value,
+          })),
+        ],
+      });
+      effort = choice === "default" ? undefined : choice;
+    }
+    return { provider: "codex", codex: { model, effort }, schemaVersion: 1 };
   },
   formatForList(cfg) {
     return cfg.codex
-      ? `codex       auth=ChatGPT workspace  model=${cfg.codex.model ?? "Codex default"}`
+      ? `codex       auth=ChatGPT workspace  model=${cfg.codex.model ?? "Codex default"}  effort=${cfg.codex.effort ?? "Codex default"}`
       : null;
   },
   redact: (cfg) => cfg,
@@ -80,7 +121,7 @@ export const codexModule: ProviderModule = {
     ) {
       return codexObject(prompt, schema, {
         model,
-        effort: options.effort,
+        effort: options.effort ?? config.codex?.effort,
         signal,
         meter,
         ...fileAccess,

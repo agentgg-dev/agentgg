@@ -1,6 +1,12 @@
-import { loadUserConfig, type Provider, saveUserConfig, type UserConfig } from "@agentgg/core";
+import {
+  loadUserConfig,
+  type Provider,
+  ReasoningEffort,
+  saveUserConfig,
+  type UserConfig,
+} from "@agentgg/core";
 import { input, select } from "@inquirer/prompts";
-import type { Command } from "commander";
+import { type Command, Option } from "commander";
 import { logError } from "../log.js";
 import { isAnthropicOauthToken } from "../providers/anthropic.js";
 import {
@@ -32,6 +38,7 @@ export interface InitInput {
   ollamaUrl?: string;
   vertexProject?: string;
   model?: string;
+  effort?: ReasoningEffort;
 }
 
 const DEFAULT_OLLAMA_URL = "http://localhost:11434";
@@ -60,7 +67,11 @@ export function buildUserConfig(input: InitInput): UserConfig {
       };
     }
     case "codex":
-      return { provider: "codex", codex: { model: input.model }, schemaVersion: 1 };
+      return {
+        provider: "codex",
+        codex: { model: input.model, effort: input.effort },
+        schemaVersion: 1,
+      };
     case "openai": {
       if (!input.openaiKey?.trim()) {
         throw new Error("openai provider selected but no API key provided");
@@ -150,13 +161,17 @@ async function pickModel(
   env: NodeJS.ProcessEnv,
 ): Promise<string> {
   const mod = getProviderModule(provider);
-  const defaultModel = mod.defaultModel;
+  const defaultModel = (provider === "codex" && config.codex?.model) || mod.defaultModel;
 
   // Provider exposes a live model list (Anthropic, OpenAI, Ollama): query
   // it so the picker always reflects currently-available models. `config`
   // already carries the collected credentials (api key / base url).
   if (mod.listModels) {
-    const installed = await mod.listModels({ config, env });
+    const available = await mod.listModels({ config, env });
+    const installed =
+      provider === "codex"
+        ? [...new Set([mod.defaultModel, defaultModel, ...available])]
+        : available;
     if (installed.length === 0) {
       return input({ message: "Default model:", default: defaultModel });
     }
@@ -183,13 +198,19 @@ async function pickModel(
       }
       return selected;
     }
-    // Non-Ollama provider with a live list (Anthropic, OpenAI): plain
-    // choice list, newest-first as the endpoint returned them.
+    // Keep catalog order and allow a model ID that the catalog does not advertise.
     const choices = [
-      ...installed.map((m) => ({ name: m, value: m })),
+      ...installed.map((m) => ({
+        name: provider === "codex" && m === "default" ? "Codex workspace default" : m,
+        value: m,
+      })),
       { name: "Other (enter manually)", value: "__custom__" },
     ];
-    const selected = await select<string>({ message: "Default model:", choices });
+    const selected = await select<string>({
+      message: "Default model:",
+      choices,
+      default: provider === "codex" ? defaultModel : undefined,
+    });
     if (selected === "__custom__") {
       return input({ message: "Model name:", default: defaultModel });
     }
@@ -228,6 +249,7 @@ export interface InitOpts {
   awsSessionToken?: string;
   project?: string;
   model?: string;
+  effort?: ReasoningEffort;
   openrouterRouting?: string;
 }
 
@@ -286,8 +308,13 @@ export async function runInit(
       message: existing
         ? "Add or update which provider?"
         : "Which LLM provider would you like to use?",
+      default: existing?.provider,
       choices: allProviderModules().map((m) => ({ name: m.label, value: m.name })),
     }));
+
+  if (opts.effort !== undefined && provider !== "codex") {
+    throw new Error("Saving --effort during init is supported for the codex provider.");
+  }
 
   // Map the flat InitOpts onto the structured InitInputs the module
   // expects. The module decides which fields are meaningful for it.
@@ -301,6 +328,7 @@ export async function runInit(
     awsSessionToken: opts.awsSessionToken,
     project: opts.project,
     model: opts.model,
+    effort: opts.effort,
     openrouterRouting: opts.openrouterRouting,
   };
 
@@ -308,7 +336,7 @@ export async function runInit(
   const willPick = !opts.model && !nonInteractive;
 
   let fresh: UserConfig;
-  if (willPick && mod.listModels) {
+  if (willPick && mod.listModels && provider !== "codex") {
     // Live-list providers (Anthropic, OpenAI, Ollama) need credentials
     // before we can query their /models endpoint — collect first, then
     // pick from the live list. listModels falls back to curatedModels
@@ -320,7 +348,7 @@ export async function runInit(
     // fields from it (Vertex infers its region from the model) see the
     // choice during credential collection.
     if (willPick) {
-      inputs.model = await pickModel(provider, {}, env);
+      inputs.model = await pickModel(provider, existing ?? {}, env);
     }
     fresh = await mod.collectCredentials({ inputs, env, interactive: !nonInteractive, existing });
   }
@@ -355,7 +383,9 @@ function hasCredentialContext(
           env.CLAUDE_CODE_OAUTH_TOKEN,
       );
     case "codex":
-      return true;
+      // The local CLI already owns the credentials. In a terminal, its missing
+      // model and effort defaults are still wizard choices.
+      return !(process.stdin.isTTY && process.stdout.isTTY) || Boolean(opts.model && opts.effort);
     case "openai":
       return Boolean(opts.apiKey?.trim() || env.OPENAI_API_KEY);
     case "ollama":
@@ -422,6 +452,12 @@ export function registerInitCommand(program: Command): void {
       "(Vertex) GCP project ID hosting the Vertex AI Model Garden endpoint. Falls back to $GOOGLE_CLOUD_PROJECT / $GCLOUD_PROJECT at scan time if unset.",
     )
     .option("--model <name>", "Default model for the chosen provider")
+    .addOption(
+      new Option(
+        "--effort <level>",
+        "Default Codex reasoning effort (max selects Extra High).",
+      ).choices(ReasoningEffort.options),
+    )
     .option(
       "--openrouter-routing <json|file>",
       '(OpenRouter) routing to save as the default, as inline JSON or a JSON file path, for example {"quantizations":["fp8"]}. `none` clears it. Same values as `agentgg config --openrouter-routing`.',

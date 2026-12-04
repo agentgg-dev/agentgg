@@ -49,14 +49,16 @@ Walkthrough: [Quickstart](https://docs.agentgg.dev/cli/quickstart).
 
 ### Scan with your ChatGPT workspace
 
-From this checkout, run the following commands to use the model and workspace selected in your local Codex CLI. Sign in with `codex login` if needed.
+Sign in with `codex login` if needed. In a terminal, run `agentgg init` and choose **Codex (ChatGPT workspace sign-in)**, or open its setup directly from this checkout:
 
 ```bash
 pnpm agentgg init --provider codex
 pnpm agentgg scan /path/to/repository -o ./out
 ```
 
-AgentGG sends its scan templates to Codex and gives it read-only source tools. Recon, detection, static validation, scoring, and suggested fixes use the signed-in workspace’s Codex allowance. The provider also supports `--model` for a per-scan override. It requires a Codex CLI with app-server dynamic tool support. On macOS, AgentGG can use the CLI bundled with ChatGPT. Set `AGENTGG_CODEX_BIN` to select another installation. Live validation is unavailable with this provider.
+Choose a model from the local Codex catalog or enter its ID, then choose a reasoning effort. The wizard preselects your saved values. To configure both in a script, use `agentgg init --provider codex --model <name> --effort max`. For Codex, `max` selects Extra High. Individual scans can override either setting.
+
+AgentGG sends its scan templates to Codex and gives it read-only source tools. Recon, detection, static validation, scoring, and suggested fixes use the signed-in workspace’s Codex allowance. It requires a Codex CLI with app-server dynamic tool support. On macOS, AgentGG can use the CLI bundled with ChatGPT. Set `AGENTGG_CODEX_BIN` to select another installation. Live validation is unavailable with this provider.
 
 ## Documentation
 

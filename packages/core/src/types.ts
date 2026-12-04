@@ -773,6 +773,9 @@ export const Provider = z.enum([
 ]);
 export type Provider = z.infer<typeof Provider>;
 
+export const ReasoningEffort = z.enum(["low", "medium", "high", "max"]);
+export type ReasoningEffort = z.infer<typeof ReasoningEffort>;
+
 export const UserConfig = z
   .object({
     /** Active default provider used by `agentgg scan` unless --provider is passed. */
@@ -794,7 +797,9 @@ export const UserConfig = z
         model: z.string().optional(),
       })
       .optional(),
-    codex: z.object({ model: z.string().optional() }).optional(),
+    codex: z
+      .object({ model: z.string().optional(), effort: ReasoningEffort.optional() })
+      .optional(),
     openai: z
       .object({
         apiKey: z.string().min(1),
