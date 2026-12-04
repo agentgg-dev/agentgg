@@ -765,6 +765,7 @@ export type ScanPlan = z.infer<typeof ScanPlan>;
 export const Provider = z.enum([
   "anthropic",
   "openai",
+  "codex",
   "ollama",
   "bedrock",
   "vertex",
@@ -793,6 +794,7 @@ export const UserConfig = z
         model: z.string().optional(),
       })
       .optional(),
+    codex: z.object({ model: z.string().optional() }).optional(),
     openai: z
       .object({
         apiKey: z.string().min(1),

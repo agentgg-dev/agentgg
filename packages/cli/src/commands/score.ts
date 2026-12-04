@@ -298,7 +298,7 @@ export function registerScoreCommand(program: Command): void {
     )
     .option(
       "--provider <name>",
-      "LLM provider for this run: anthropic | openai | ollama (overrides saved default)",
+      "LLM provider for this run: anthropic | openai | codex | ollama (overrides saved default)",
     )
     .option(
       "--api-key <key>",

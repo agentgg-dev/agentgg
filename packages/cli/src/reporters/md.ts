@@ -332,9 +332,11 @@ export function renderFindingMd(
   lines.push(f.details);
   lines.push("");
 
-  lines.push("### PoC");
-  lines.push(f.poc);
-  lines.push("");
+  if (f.poc) {
+    lines.push("### PoC");
+    lines.push(f.poc);
+    lines.push("");
+  }
 
   lines.push("### Impact");
   lines.push(f.impact);

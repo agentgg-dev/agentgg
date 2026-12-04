@@ -59,6 +59,8 @@ export function buildUserConfig(input: InitInput): UserConfig {
         schemaVersion: 1,
       };
     }
+    case "codex":
+      return { provider: "codex", codex: { model: input.model }, schemaVersion: 1 };
     case "openai": {
       if (!input.openaiKey?.trim()) {
         throw new Error("openai provider selected but no API key provided");
@@ -352,6 +354,8 @@ function hasCredentialContext(
           env.ANTHROPIC_API_KEY ||
           env.CLAUDE_CODE_OAUTH_TOKEN,
       );
+    case "codex":
+      return true;
     case "openai":
       return Boolean(opts.apiKey?.trim() || env.OPENAI_API_KEY);
     case "ollama":
@@ -389,7 +393,7 @@ export function registerInitCommand(program: Command): void {
     )
     .option(
       "--provider <name>",
-      "Provider to configure: anthropic | openai | ollama | bedrock | vertex | openrouter",
+      "Provider to configure: anthropic | openai | codex | ollama | bedrock | vertex | openrouter",
     )
     .option(
       "--api-key <key>",

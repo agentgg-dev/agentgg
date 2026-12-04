@@ -1,6 +1,7 @@
 import type { Provider, UserConfig } from "@agentgg/core";
 import { anthropicModule } from "./anthropic.js";
 import { bedrockModule } from "./bedrock.js";
+import { codexModule } from "./codex.js";
 import { ollamaModule } from "./ollama.js";
 import { openaiModule } from "./openai.js";
 import { openrouterModule } from "./openrouter.js";
@@ -31,6 +32,7 @@ export type {
 const MODULES: Record<Provider, ProviderModule> = {
   anthropic: anthropicModule,
   openai: openaiModule,
+  codex: codexModule,
   ollama: ollamaModule,
   bedrock: bedrockModule,
   vertex: vertexModule,

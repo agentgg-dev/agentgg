@@ -12,7 +12,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const resolveDetectorMock = vi.fn();
 vi.mock("../src/llm.js", async () => {
@@ -25,6 +25,11 @@ vi.mock("../src/validation/docker-setup.js", () => ({ setUpDocker: setUpDockerMo
 
 const { runScan } = await import("../src/commands/scan.js");
 
+// Each case starts without a saved provider, independent of the developer's own workspace.
+const agentggHome = mkdtempSync(join(tmpdir(), "agentgg-config-"));
+const env = { AGENTGG_HOME: agentggHome };
+afterAll(() => rmSync(agentggHome, { recursive: true, force: true }));
+
 describe("scan --live-validate --sandbox-endpoint early checks", () => {
   beforeEach(() => {
     resolveDetectorMock.mockClear();
@@ -36,11 +41,12 @@ describe("scan --live-validate --sandbox-endpoint early checks", () => {
       runScan(
         "/does/not/matter",
         {
+          output: join(agentggHome, "out"),
           liveValidate: true,
           targetUrl: "http://localhost:3000",
           sandboxEndpoint: "http://127.0.0.1:8931",
         },
-        {},
+        env,
       ),
     ).rejects.toThrow(/AGENTGG_SANDBOX_TOKEN/);
     expect(resolveDetectorMock).not.toHaveBeenCalled();
@@ -51,11 +57,12 @@ describe("scan --live-validate --sandbox-endpoint early checks", () => {
       runScan(
         "/does/not/matter",
         {
+          output: join(agentggHome, "out"),
           liveValidate: true,
           targetUrl: "http://localhost:3000",
           sandboxEndpoint: "http://127.0.0.1:8931",
         },
-        { AGENTGG_SANDBOX_TOKEN: "tk" },
+        { ...env, AGENTGG_SANDBOX_TOKEN: "tk" },
       ),
       // Fails on something further downstream (no real config/catalog here),
       // but never on the missing-token message.
@@ -63,7 +70,7 @@ describe("scan --live-validate --sandbox-endpoint early checks", () => {
   });
 
   it("still runs the existing --live-validate/--target-url check first", async () => {
-    await expect(runScan("/does/not/matter", { liveValidate: true }, {})).rejects.toThrow(
+    await expect(runScan("/does/not/matter", { liveValidate: true }, env)).rejects.toThrow(
       /--target-url/,
     );
     expect(resolveDetectorMock).not.toHaveBeenCalled();
@@ -79,9 +86,21 @@ describe("scan --live-validate Docker setup", () => {
   it("sets up Docker before any scan work when the sandbox runs locally", async () => {
     setUpDockerMock.mockRejectedValueOnce(new Error("stop after the Docker setup"));
     await expect(
-      runScan("/does/not/matter", { liveValidate: true, targetUrl: "http://localhost:3000" }, {}),
+      runScan("/does/not/matter", { liveValidate: true, targetUrl: "http://localhost:3000" }, env),
     ).rejects.toThrow("stop after the Docker setup");
     expect(setUpDockerMock).toHaveBeenCalledTimes(1);
+    expect(resolveDetectorMock).not.toHaveBeenCalled();
+  });
+
+  it("rejects live validation with Codex before setting up Docker or asking a model", async () => {
+    await expect(
+      runScan(
+        "/does/not/matter",
+        { provider: "codex", liveValidate: true, targetUrl: "http://localhost:3000" },
+        env,
+      ),
+    ).rejects.toThrow(/static scans only/);
+    expect(setUpDockerMock).not.toHaveBeenCalled();
     expect(resolveDetectorMock).not.toHaveBeenCalled();
   });
 
@@ -89,11 +108,12 @@ describe("scan --live-validate Docker setup", () => {
     await runScan(
       "/does/not/matter",
       {
+        output: join(agentggHome, "out"),
         liveValidate: true,
         targetUrl: "http://localhost:3000",
         sandboxEndpoint: "http://127.0.0.1:8931",
       },
-      { AGENTGG_SANDBOX_TOKEN: "tk" },
+      { ...env, AGENTGG_SANDBOX_TOKEN: "tk" },
     ).catch(() => {});
     expect(setUpDockerMock).not.toHaveBeenCalled();
   });
@@ -109,7 +129,7 @@ describe("scan --live-validate Docker setup", () => {
       await runScan(
         "/does/not/matter",
         { liveValidate: true, targetUrl: "http://localhost:3000", output },
-        {},
+        env,
       ).catch(() => {});
       expect(log.mock.calls.flat().join("\n")).toContain("Docker is not installed.");
     } finally {

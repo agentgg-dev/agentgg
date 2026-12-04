@@ -70,6 +70,7 @@ export async function runLiveValidate(
 
   const config = loadOrSynthesizeConfig(env, opts.provider);
   const activeProvider = (opts.provider ?? config.provider) as Provider;
+  if (activeProvider === "codex") throw new Error("The codex provider supports static scans only.");
   validateProviderFlags(activeProvider, opts);
   const credentials = buildCredentialsFromOpts(opts);
   const detector = resolveDetector(config, {

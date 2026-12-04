@@ -19,6 +19,7 @@ import {
   hashContent,
   isSemgrepPreFilter,
   loadAllFileRecords,
+  loadUserConfig,
   readAgentRun,
   readFileRecord,
   readScanPlan,
@@ -331,6 +332,9 @@ export async function runScan(
   // must fail before detect/validate/dedup spend anything, not only once the
   // reproduce phase itself starts.
   const attach = opts.liveValidate ? attachFromOpts(opts, env) : undefined;
+  if (opts.liveValidate && (opts.provider ?? loadUserConfig(env)?.provider) === "codex") {
+    throw new Error("The codex provider supports static scans only. Omit --live-validate.");
+  }
   // Before the scan, while the user is still at the terminal to answer the
   // install or start prompt. A Docker that is not ready skips only the live step.
   if (opts.liveValidate && !attach) {
@@ -2409,7 +2413,7 @@ export function registerScanCommand(program: Command): void {
     )
     .option(
       "--provider <name>",
-      "LLM provider for this run: anthropic | openai | ollama | bedrock | vertex | openrouter (overrides saved default)",
+      "LLM provider for this run: anthropic | openai | codex | ollama | bedrock | vertex | openrouter (overrides saved default)",
     )
     .option(
       "--api-key <key>",

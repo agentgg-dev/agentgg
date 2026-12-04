@@ -124,7 +124,7 @@ async function listModels(args: {
 
 export const openaiModule: ProviderModule = {
   name: "openai",
-  label: "OpenAI / Codex",
+  label: "OpenAI API",
   description: "OpenAI-billed GPT models",
   defaultModel: DEFAULT_MODEL,
   acceptedFlags: ["api-key"],
