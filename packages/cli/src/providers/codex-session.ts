@@ -1,7 +1,9 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { existsSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
+import { delimiter, dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import type { z } from "zod";
 import { zodToJsonSchema } from "zod-to-json-schema";
@@ -11,11 +13,53 @@ import { VERSION } from "../version.js";
 import type { ResolveOptions } from "./types.js";
 
 const MAC_APP_CLI = "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex";
+const WINDOWS_TRIPLES: Partial<Record<string, string>> = {
+  x64: "x86_64-pc-windows-msvc",
+  arm64: "aarch64-pc-windows-msvc",
+};
+
 export function codexBinary(env: NodeJS.ProcessEnv): string {
-  return (
-    env.AGENTGG_CODEX_BIN ??
-    (process.platform === "darwin" && existsSync(MAC_APP_CLI) ? MAC_APP_CLI : "codex")
-  );
+  const explicit = env.AGENTGG_CODEX_BIN;
+  if (process.platform !== "win32") {
+    return (
+      explicit ?? (process.platform === "darwin" && existsSync(MAC_APP_CLI) ? MAC_APP_CLI : "codex")
+    );
+  }
+  // Node cannot spawn an npm .cmd shim without a shell, and stopping the shell or
+  // the Node shim leaves codex.exe running. Start the native binary instead.
+  if (explicit) {
+    return /\.(cmd|bat)$/i.test(explicit) ? (npmCodexExe(dirname(explicit)) ?? explicit) : explicit;
+  }
+  for (const dir of (env.Path ?? env.PATH ?? "").split(delimiter).filter(Boolean)) {
+    if (existsSync(join(dir, "codex.exe"))) return join(dir, "codex.exe");
+    const exe = existsSync(join(dir, "codex.cmd")) ? npmCodexExe(dir) : undefined;
+    if (exe) return exe;
+  }
+  return "codex";
+}
+
+/** The same lookup as findCodexExecutable() in the @openai/codex npm shim. */
+function npmCodexExe(shimDir: string): string | undefined {
+  const pkg = join(shimDir, "node_modules", "@openai", "codex", "package.json");
+  const triple = WINDOWS_TRIPLES[process.arch];
+  if (!triple || !existsSync(pkg)) return undefined;
+  let vendor = join(dirname(pkg), "vendor");
+  try {
+    const platformPkg = `@openai/codex-win32-${process.arch}/package.json`;
+    vendor = join(dirname(createRequire(pkg).resolve(platformPkg)), "vendor");
+  } catch {
+    // The shim falls back to its own vendor folder too.
+  }
+  const exe = join(vendor, triple, "bin", "codex.exe");
+  return existsSync(exe) ? exe : undefined;
+}
+
+const CODEX_NOT_FOUND =
+  "Codex CLI was not found. Install Codex or set AGENTGG_CODEX_BIN to its executable (codex.exe on Windows).";
+
+function startFailure(err: unknown): unknown {
+  const code = (err as NodeJS.ErrnoException).code;
+  return code === "ENOENT" || code === "EINVAL" ? new CodexWorkspaceError(CODEX_NOT_FOUND) : err;
 }
 
 const instructions = [
@@ -54,11 +98,17 @@ export async function codexObject<S extends z.AnyZodObject>(
   const deadline = AbortSignal.timeout(15 * 60_000);
   const signal = options.signal ? AbortSignal.any([options.signal, deadline]) : deadline;
   signal.throwIfAborted();
-  const child = spawn(codexBinary(env), ["app-server", "--listen", "stdio://"], {
-    cwd,
-    env,
-    stdio: ["pipe", "pipe", "pipe"],
-  });
+  const child = (() => {
+    try {
+      return spawn(codexBinary(env), ["app-server", "--listen", "stdio://"], {
+        cwd,
+        env,
+        stdio: ["pipe", "pipe", "pipe"],
+      });
+    } catch (err) {
+      throw startFailure(err);
+    }
+  })();
   const abort = () => child.kill();
   signal.addEventListener("abort", abort, { once: true });
   let diagnostics = "";
@@ -205,12 +255,7 @@ export async function codexObject<S extends z.AnyZodObject>(
       }
     }
   } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === "ENOENT") {
-      throw new CodexWorkspaceError(
-        "Codex CLI was not found. Install Codex or set AGENTGG_CODEX_BIN to its executable.",
-      );
-    }
-    throw err;
+    throw startFailure(err);
   } finally {
     if (lastUsage) options.meter?.record(lastUsage, model);
     signal.removeEventListener("abort", abort);
