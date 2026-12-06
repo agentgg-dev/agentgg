@@ -765,12 +765,16 @@ export type ScanPlan = z.infer<typeof ScanPlan>;
 export const Provider = z.enum([
   "anthropic",
   "openai",
+  "codex",
   "ollama",
   "bedrock",
   "vertex",
   "openrouter",
 ]);
 export type Provider = z.infer<typeof Provider>;
+
+export const ReasoningEffort = z.enum(["low", "medium", "high", "max"]);
+export type ReasoningEffort = z.infer<typeof ReasoningEffort>;
 
 export const UserConfig = z
   .object({
@@ -792,6 +796,9 @@ export const UserConfig = z
         oauthToken: z.string().min(1).optional(),
         model: z.string().optional(),
       })
+      .optional(),
+    codex: z
+      .object({ model: z.string().optional(), effort: ReasoningEffort.optional() })
       .optional(),
     openai: z
       .object({

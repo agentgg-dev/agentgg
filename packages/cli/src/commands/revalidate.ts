@@ -446,7 +446,7 @@ export function registerRevalidateCommand(program: Command): void {
     )
     .option(
       "--provider <name>",
-      "LLM provider for this run: anthropic | openai | ollama | bedrock (overrides saved default)",
+      "LLM provider for this run: anthropic | openai | codex | ollama | bedrock (overrides saved default)",
     )
     .option(
       "--api-key <key>",

@@ -1,4 +1,4 @@
-import type { Provider, UserConfig } from "@agentgg/core";
+import type { Provider, ReasoningEffort, UserConfig } from "@agentgg/core";
 import type { Detector } from "../detect.js";
 
 /**
@@ -44,7 +44,7 @@ export interface ResolveOptions {
   credentials?: CredentialOverrides;
   verbose?: boolean;
   validateMaxTurns?: number;
-  effort?: "low" | "medium" | "high" | "max";
+  effort?: ReasoningEffort;
   thinking?: "off" | "adaptive" | "enabled";
   /** Raw `--openrouter-routing` JSON (an OpenRouter provider block). Parsed +
    *  validated by the openrouter module; malformed JSON throws at detector
@@ -72,6 +72,7 @@ export interface InitInputs {
   /** GCP project ID for the Vertex provider. */
   project?: string;
   model?: string;
+  effort?: ReasoningEffort;
   /** (OpenRouter) routing to save: inline JSON, a JSON file path, or `none`. */
   openrouterRouting?: string;
 }

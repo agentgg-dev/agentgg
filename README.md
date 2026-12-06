@@ -29,7 +29,7 @@ Help us grow and [star us on GitHub](https://github.com/agentgg-dev/agentgg)! �
 npm install -g agentgg
 ```
 
-Requires Node.js 20+. You also need an account with one model provider — Anthropic, OpenAI, AWS Bedrock, Google Vertex AI, OpenRouter, or a local Ollama. See [Providers](https://docs.agentgg.dev/cli/providers) for setup, and [CONTRIBUTING.md](CONTRIBUTING.md) to build from source.
+Requires Node.js 20+. You also need an account with one model provider — Anthropic, OpenAI API, Codex with a ChatGPT workspace sign-in, AWS Bedrock, Google Vertex AI, OpenRouter, or a local Ollama. See [Providers](https://docs.agentgg.dev/cli/providers) for setup, and [CONTRIBUTING.md](CONTRIBUTING.md) to build from source.
 
 Live validation (`--live-validate`) also needs Docker. If Docker is missing or stopped, agentgg offers to install or start it when the command begins.
 
@@ -46,6 +46,19 @@ agentgg view ./out                                      # browse findings in a l
 A scan writes `summary.md` and one markdown file per finding into `./out/`, plus a `state/` directory that makes resume, `status`, and `revalidate` work. Re-run with the same `-o` and unchanged files are skipped; a different `-o` starts fresh.
 
 Walkthrough: [Quickstart](https://docs.agentgg.dev/cli/quickstart).
+
+### Scan with your ChatGPT workspace
+
+Sign in with `codex login` if needed. In a terminal, run `agentgg init` and choose **Codex (ChatGPT workspace sign-in)**, or open its setup directly from this checkout:
+
+```bash
+pnpm agentgg init --provider codex
+pnpm agentgg scan /path/to/repository -o ./out
+```
+
+Choose a model from the local Codex catalog or enter its ID, then choose a reasoning effort. The wizard preselects your saved values. To configure both in a script, use `agentgg init --provider codex --model <name> --effort max`. For Codex, `max` selects Extra High. Individual scans can override either setting.
+
+AgentGG sends its scan templates to Codex and gives it read-only source tools. Recon, detection, static validation, scoring, and suggested fixes use the signed-in workspace’s Codex allowance. It requires a Codex CLI with app-server dynamic tool support. On macOS, AgentGG can use the CLI bundled with ChatGPT. Set `AGENTGG_CODEX_BIN` to select another installation. Live validation is unavailable with this provider.
 
 ## Documentation
 
