@@ -1,8 +1,9 @@
+import crypto from "node:crypto";
 import { mkdtempSync, readFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 // @ts-expect-error plain ESM module shipped into the image
 import { createControlServer } from "../src/validation/sandbox-control.mjs";
 
@@ -23,6 +24,20 @@ describe("sandbox control server", () => {
   it("rejects a request without the token", async () => {
     const res = await fetch(`${base}/logs`);
     expect(res.status).toBe(401);
+  });
+  it("compares the bearer token in constant time", async () => {
+    const spy = vi.spyOn(crypto, "timingSafeEqual");
+    try {
+      const bad = await fetch(`${base}/logs`, { headers: { Authorization: "Bearer t1ken" } });
+      expect(bad.status).toBe(401);
+      const short = await fetch(`${base}/logs`, { headers: { Authorization: "Bearer t" } });
+      expect(short.status).toBe(401);
+      const ok = await fetch(`${base}/logs`, { headers: auth });
+      expect(ok.status).toBe(200);
+      expect(spy).toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
   });
   it("runs a command", async () => {
     const res = await fetch(`${base}/exec`, {
