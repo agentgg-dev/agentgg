@@ -1,8 +1,8 @@
+import crypto from "node:crypto";
 import { mkdtempSync, readFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import crypto from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 // @ts-expect-error plain ESM module shipped into the image
 import { createControlServer } from "../src/validation/sandbox-control.mjs";
